@@ -42,10 +42,8 @@ def _outcome(row: dict[str, str]) -> bool | None:
         if exit_pct in (None, ""):
             return None
         return _num(exit_pct) <= 0
-    # Older rows may only contain a completed 4h/24h return. Use the 4h
-    # return only when the record is completed and explicit outcome is absent.
-    if status == "COMPLETED" and row.get("result_4h") not in (None, ""):
-        return _num(row.get("result_4h")) < 0
+    # Do not infer win/loss from a later 4h candle: SL may have happened
+    # earlier. Rows without an explicit path outcome are deliberately ignored.
     return None
 
 
