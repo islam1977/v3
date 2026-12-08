@@ -27,6 +27,7 @@ import pandas as pd
 from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from entry_quality import confirm_one_minute_entry
+from loss_guard import evaluate_loss_risk
 
 # ---------- Logging ----------
 logging.basicConfig(
@@ -2174,6 +2175,21 @@ def maybe_final_signal(x, now):
         final_x["price"] = live
         final_x["risk"] = compute_risk_levels(live, final_x.get("atr_pct"),
                                               final_x.get("rsi14"), final_x["liquidity"])
+
+    # Historical loss-avoidance gate: use only completed outcomes from prior signals.
+    # It blocks only when a sufficiently large relevant cohort has a high loss rate.
+    loss_check = evaluate_loss_risk(final_x)
+    if loss_check.get("block"):
+        log.warning(
+            f"[LossGuard] {sym}: FINAL blocked; risk={loss_check.get('risk')}% "
+            f"history_n={loss_check.get('history_n')} reasons={loss_check.get('reasons')}"
+        )
+        candidates.pop(sym, None)
+        return False
+    log.info(
+        f"[LossGuard] {sym}: historical risk={loss_check.get('risk')}% "
+        f"history_n={loss_check.get('history_n')} block={loss_check.get('block')}"
+    )
 
     cross_label, cross_detail = cross_exchange_confirmation(sym)
 
