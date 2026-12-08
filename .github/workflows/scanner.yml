@@ -52,6 +52,10 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python self_learn.py || true
 
+      - name: Historical loss guard report
+        if: always()
+        run: python loss_guard.py --report
+
       - name: Save state and results back to the repo
         if: always()
         run: |
